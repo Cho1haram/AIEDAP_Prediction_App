@@ -605,6 +605,13 @@ def page_admin():
     rows = []
     for d in data:
         user_info = d.get('users') or {}
+
+        # responses JSON 파싱
+        try:
+            resp = json.loads(d.get('responses', '{}'))
+        except Exception:
+            resp = {}
+
         rows.append({
             '진단일시': pd.to_datetime(d['created_at']).strftime('%Y-%m-%d %H:%M'),
             '이름': user_info.get('name', ''),
@@ -613,6 +620,7 @@ def page_admin():
             '경력단계': d['lable'],
             '유형': d['type_name'],
             **{comp_names[i]: d[f'score_{i+1}'] for i in range(8)},
+            **{item: resp.get(item, '') for item in all_items},
         })
 
     df = pd.DataFrame(rows)
@@ -640,15 +648,35 @@ def page_admin():
 
     st.markdown("---")
     st.subheader("📋 전체 진단 데이터")
-    st.dataframe(df, use_container_width=True)
 
-    csv = df.to_csv(index=False, encoding='utf-8-sig')
-    st.download_button(
-        label="⬇️ CSV 다운로드",
-        data=csv,
-        file_name=f"aiedap_results_{datetime.now().strftime('%Y%m%d')}.csv",
-        mime='text/csv',
-    )
+    # 요약 보기 (역량 평균만)
+    summary_cols = ['진단일시', '이름', '이메일', '학교', '경력단계', '유형'] + comp_names
+    st.dataframe(df[summary_cols], use_container_width=True)
+
+    st.markdown("#### ⬇️ 다운로드")
+    col_d1, col_d2 = st.columns(2)
+
+    with col_d1:
+        # 요약 CSV (역량 평균)
+        csv_summary = df[summary_cols].to_csv(index=False, encoding='utf-8-sig')
+        st.download_button(
+            label="📊 역량 평균 CSV",
+            data=csv_summary,
+            file_name=f"aiedap_summary_{datetime.now().strftime('%Y%m%d')}.csv",
+            mime='text/csv',
+            help="유형 + 8개 역량 평균 점수",
+        )
+
+    with col_d2:
+        # 전체 CSV (45개 문항 응답 포함)
+        csv_full = df.to_csv(index=False, encoding='utf-8-sig')
+        st.download_button(
+            label="📋 문항별 전체 CSV",
+            data=csv_full,
+            file_name=f"aiedap_full_{datetime.now().strftime('%Y%m%d')}.csv",
+            mime='text/csv',
+            help="유형 + 8개 역량 평균 + 45개 문항 응답 전체",
+        )
 
 # ============================================================
 # 라우터
