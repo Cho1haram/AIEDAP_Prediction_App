@@ -7,7 +7,7 @@ import bcrypt
 import json
 from supabase import create_client
 from datetime import datetime
-import google.generativeai as genai
+
 
 # ============================================================
 # 기본 설정
@@ -38,15 +38,6 @@ def load_model():
 
 model = load_model()
 
-# ============================================================
-# Gemini 초기화
-# ============================================================
-@st.cache_resource
-def load_gemini():
-    genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-    return genai.GenerativeModel('gemini-1.5-flash-latest')
-
-gemini = load_gemini()
 
 # ============================================================
 # 세션 초기화
@@ -119,50 +110,6 @@ def get_all_results():
     res = supabase.table('results').select('*, users(name, email, school)').execute()
     return res.data
 
-# ============================================================
-# Gemini 분석 함수
-# ============================================================
-def get_gemini_analysis(name, lable, result, my_total, grp_total,
-                        all_total, level_txt, top3, bot3, comp_scores):
-    top3_str = '\n'.join([f"  - {n}: {v:.2f}점" for n, v in top3.items()])
-    bot3_str = '\n'.join([f"  - {n}: {v:.2f}점" for n, v in bot3.items()])
-
-    prompt = f"""
-당신은 교사 AI 디지털역량 전문 컨설턴트입니다.
-아래 교사의 진단 결과를 분석하여 따뜻하고 구체적인 피드백을 작성해주세요.
-
-[교사 정보]
-- 생애주기: {lable}
-- 역량 유형: {result}
-- 나의 전체 평균: {my_total:.2f}점 / 5.00점
-- {lable} 집단 평균: {grp_total:.2f}점
-- 전체 평균: {all_total:.2f}점
-- 수준 판정: {level_txt}
-
-[상위 역량 TOP 3 (강점)]
-{top3_str}
-
-[하위 역량 TOP 3 (개발 필요)]
-{bot3_str}
-
-[유형 설명]
-- 실천중심형: 매체활용·평가피드백 강함, AI윤리 상대적 약함
-- 균형형: 전 역량 고른 수준
-- 이해중심형: AI윤리·개인정보 강함, 실천기술 상대적 약함
-
-[작성 조건]
-1. "{name} 선생님"으로 시작해주세요
-2. 유형의 의미와 강점을 먼저 긍정적으로 설명해주세요
-3. 개발이 필요한 역량과 그 이유를 구체적으로 설명해주세요
-4. 어떤 방향으로 성장하면 좋을지 제안해주세요
-5. 전체 분량은 200~300자 내외로 간결하게 작성해주세요
-6. 한국어로 작성해주세요
-"""
-    try:
-        response = gemini.generate_content(prompt)
-        return response.text
-    except Exception as e:
-        return f"AI 분석을 불러오는 데 실패했습니다. ({str(e)})"
 
 # ============================================================
 # 문항 정의
@@ -441,23 +388,6 @@ def page_home():
         with col2:
             st.info(type_desc[result])
 
-        # ── AI 분석 코멘트 (자동 생성) ──────────────
-        st.markdown("---")
-        st.subheader("🤖 AI 맞춤 분석")
-        with st.spinner("AI가 진단 결과를 분석 중입니다..."):
-            ai_comment = get_gemini_analysis(
-                name=user['name'],
-                lable=my_lable,
-                result=result,
-                my_total=my_total,
-                grp_total=grp_total,
-                all_total=all_total,
-                level_txt=level_txt,
-                top3=top3,
-                bot3=bot3,
-                comp_scores=comp_scores,
-            )
-        st.info(ai_comment)
 
         # ── 종합 점수 ────────────────────────────────
         st.markdown("---")
