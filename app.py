@@ -32,9 +32,23 @@ supabase = init_supabase()
 # ============================================================
 # 모델 로드
 # ============================================================
+class LRModel:
+    """scikit-learn 버전과 무관하게 동작하는 로지스틱 회귀 예측기"""
+    def __init__(self, path):
+        p = np.load(path)
+        self.mean, self.scale = p['mean'], p['scale']
+        self.coef, self.intercept = p['coef'], p['intercept']
+    def predict_proba(self, X):
+        z = ((np.asarray(X, float) - self.mean) / self.scale) @ self.coef.T + self.intercept
+        z = z - z.max(axis=1, keepdims=True)
+        e = np.exp(z)
+        return e / e.sum(axis=1, keepdims=True)
+    def predict(self, X):
+        return self.predict_proba(X).argmax(axis=1)
+
 @st.cache_resource
 def load_model():
-    return joblib.load('rf_model_k3.pkl')
+    return LRModel('model_lr.npz')
 
 model = load_model()
 
